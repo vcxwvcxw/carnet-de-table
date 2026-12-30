@@ -1,0 +1,356 @@
+window.CarnetState = (function () {
+  const U = window.CarnetUtils;
+  const KEYS = {
+    favorites: 'carnet_favorites_v2',
+    shopping: 'carnet_shopping_v2',
+    mealPlan: 'carnet_mealplan_v2',
+    notes: 'carnet_notes_v2',
+    customRecipes: 'carnet_custom_recipes_v2',
+    viewMode: 'carnet_viewmode_v2'
+  };
+
+  const state = {
+    activeSection: 'explorer', // explorer | categories | pantry | planner | notebook
+    viewMode: U.safeGet(KEYS.viewMode, 'grid'), // grid | index
+    search: '',
+    category: 'all',
+    timeFilter: 'all', // all | quick | medium | slow
+    difficulty: 'all',
+    budget: 'all',
+    diet: 'all', // all | vegetarien | vegan | sans-gluten
+    season: 'all',
+    onlyPhotos: false,
+    onlyFavorites: false,
+    sortBy: 'featured', // featured | fast | alpha | num | custom
+    page: 1,
+
+    favorites: U.safeGet(KEYS.favorites, []),
+    shoppingList: U.safeGet(KEYS.shopping, []),
+    mealPlan: U.safeGet(KEYS.mealPlan, {}),
+    notes: U.safeGet(KEYS.notes, {}),
+    customRecipes: U.safeGet(KEYS.customRecipes, []),
+
+    pantrySelected: ['œufs', 'tomates', 'ail'],
+    pantryLimit: 24,
+    activeRecipeId: null,
+    activeServings: 4,
+    checkedIngredients: {},
+    checkedSteps: {},
+
+    timers: [] // { id, label, remaining, total, running, done }
+  };
+
+  // Cache combined list to avoid re-allocating 5000 objects on every filter tick
+  let combinedCache = null;
+  let recipeByIdCache = null;
+
+  function invalidateCache() {
+    combinedCache = null;
+    recipeByIdCache = null;
+  }
+
+  function getAllRecipes() {
+    if (combinedCache) return combinedCache;
+    const builtIn = window.CARNET_RECIPES || [];
+    const custom = (state.customRecipes || []).map((r, i) => ({
+      ...r,
+      num: builtIn.length + i + 1,
+      totalTime: (r.prepTime || 0) + (r.cookTime || 0),
+      searchBlob: U.normalize([
+        r.title, r.subtitle, r.category, r.cuisine, r.author,
+        ...(r.dietary || []), ...r.ingredients.map(ig => ig.name)
+      ].join(' ')),
+      pantryTokens: r.ingredients.map(ig => ({ raw: ig.name, norm: U.normalize(ig.name) })),
+      isCustom: true
+    }));
+    combinedCache = custom.length ? custom.concat(builtIn) : builtIn;
+    recipeByIdCache = new Map();
+    for (let i = 0; i < combinedCache.length; i++) {
+      recipeByIdCache.set(combinedCache[i].id, combinedCache[i]);
+    }
+    return combinedCache;
+  }
+
+  function findRecipe(id) {
+    if (!recipeByIdCache) getAllRecipes();
+    return recipeByIdCache.get(id) || null;
+  }
+
+  function isFavorite(id) {
+    return state.favorites.includes(id);
+  }
+
+  function toggleFavorite(id) {
+    const idx = state.favorites.indexOf(id);
+    if (idx === -1) state.favorites.push(id);
+    else state.favorites.splice(idx, 1);
+    U.safeSet(KEYS.favorites, state.favorites);
+    return idx === -1;
+  }
+
+  function setNote(recipeId, text) {
+    const cleaned = (text || '').trim();
+    if (cleaned) state.notes[recipeId] = cleaned;
+    else delete state.notes[recipeId];
+    U.safeSet(KEYS.notes, state.notes);
+  }
+
+  function getNote(recipeId) {
+    return state.notes[recipeId] || '';
+  }
+
+  function addRecipeToShoppingList(recipe, servings) {
+    const scale = servings / (recipe.servings || 4);
+    let added = 0;
+    const ignored = new Set(['sel', 'poivre', 'eau', 'sel fin', 'poivre noir', 'eau froide', 'eau chaude', 'eau tiede', 'eau filtree']);
+    for (const ing of recipe.ingredients) {
+      const nameNorm = U.normalize(ing.name);
+      if (ignored.has(nameNorm)) continue;
+      const line = U.formatIngredientLine(ing, scale);
+      const id = `${recipe.id}__${nameNorm}`;
+      const existing = state.shoppingList.find(item => item.id === id);
+      if (existing) {
+        existing.qtyText = line;
+        existing.checked = false;
+      } else {
+        state.shoppingList.push({
+          id,
+          name: ing.name,
+          qtyText: line,
+          aisle: ing.aisle || 'Épicerie',
+          recipeId: recipe.id,
+          recipeTitle: recipe.title,
+          checked: false
+        });
+        added++;
+      }
+    }
+    U.safeSet(KEYS.shopping, state.shoppingList);
+    return added;
+  }
+
+  function addCustomShoppingItem(text, aisle) {
+    const clean = (text || '').trim();
+    if (!clean) return;
+    state.shoppingList.unshift({
+      id: `custom__${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: clean,
+      qtyText: clean,
+      aisle: aisle || 'Épicerie',
+      recipeId: null,
+      recipeTitle: 'Ajout perso',
+      checked: false
+    });
+    U.safeSet(KEYS.shopping, state.shoppingList);
+  }
+
+  function toggleShoppingItem(id) {
+    const item = state.shoppingList.find(i => i.id === id);
+    if (item) {
+      item.checked = !item.checked;
+      U.safeSet(KEYS.shopping, state.shoppingList);
+    }
+  }
+
+  function removeShoppingItem(id) {
+    state.shoppingList = state.shoppingList.filter(i => i.id !== id);
+    U.safeSet(KEYS.shopping, state.shoppingList);
+  }
+
+  function clearShoppingList(onlyChecked) {
+    if (onlyChecked) state.shoppingList = state.shoppingList.filter(i => !i.checked);
+    else state.shoppingList = [];
+    U.safeSet(KEYS.shopping, state.shoppingList);
+  }
+
+  function setMeal(day, slot, recipeId) {
+    const key = `${day}-${slot}`;
+    if (!recipeId) delete state.mealPlan[key];
+    else state.mealPlan[key] = recipeId;
+    U.safeSet(KEYS.mealPlan, state.mealPlan);
+  }
+
+  function clearMealPlan() {
+    state.mealPlan = {};
+    U.safeSet(KEYS.mealPlan, state.mealPlan);
+  }
+
+  function addCustomRecipe(recipe) {
+    state.customRecipes.unshift(recipe);
+    U.safeSet(KEYS.customRecipes, state.customRecipes);
+    invalidateCache();
+  }
+
+  function deleteCustomRecipe(id) {
+    state.customRecipes = state.customRecipes.filter(r => r.id !== id);
+    state.favorites = state.favorites.filter(fid => fid !== id);
+    U.safeSet(KEYS.customRecipes, state.customRecipes);
+    U.safeSet(KEYS.favorites, state.favorites);
+    invalidateCache();
+  }
+
+  function setViewMode(mode) {
+    state.viewMode = mode;
+    state.page = 1;
+    U.safeSet(KEYS.viewMode, mode);
+  }
+
+  function resetFilters() {
+    state.search = '';
+    state.category = 'all';
+    state.timeFilter = 'all';
+    state.difficulty = 'all';
+    state.budget = 'all';
+    state.diet = 'all';
+    state.season = 'all';
+    state.onlyPhotos = false;
+    state.onlyFavorites = false;
+    state.sortBy = 'featured';
+    state.page = 1;
+  }
+
+  function getFilteredRecipes() {
+    const q = U.normalize(state.search);
+    const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+    const hasDiet = state.diet !== 'all';
+    const normDiet = hasDiet ? U.normalize(state.diet) : '';
+    const hasDiff = state.difficulty !== 'all';
+    const normDiff = hasDiff ? U.normalize(state.difficulty) : '';
+    const favSet = state.onlyFavorites ? new Set(state.favorites) : null;
+
+    const all = getAllRecipes();
+    const out = [];
+
+    for (let i = 0; i < all.length; i++) {
+      const r = all[i];
+      if (state.category !== 'all' && r.category !== state.category) continue;
+      if (favSet && !favSet.has(r.id)) continue;
+      if (state.onlyPhotos && !r.image) continue;
+
+      const total = r.totalTime;
+      if (state.timeFilter === 'quick' && total > 25) continue;
+      if (state.timeFilter === 'medium' && (total <= 25 || total > 55)) continue;
+      if (state.timeFilter === 'slow' && total <= 55) continue;
+
+      if (hasDiff && U.normalize(r.difficulty) !== normDiff) continue;
+      if (state.budget !== 'all' && String(r.budget) !== String(state.budget)) continue;
+      if (hasDiet && !(r.dietary || []).includes(normDiet)) continue;
+
+      if (state.season !== 'all') {
+        const seasons = r.season || [];
+        if (!seasons.includes(state.season) && !seasons.includes('toutes')) continue;
+      }
+
+      if (terms.length > 0) {
+        const blob = r.searchBlob;
+        let ok = true;
+        for (let t = 0; t < terms.length; t++) {
+          if (blob.indexOf(terms[t]) === -1) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
+      }
+
+      out.push(r);
+    }
+
+    if (state.sortBy === 'fast') {
+      out.sort((a, b) => a.totalTime - b.totalTime || a.num - b.num);
+    } else if (state.sortBy === 'alpha') {
+      out.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+    } else if (state.sortBy === 'num') {
+      out.sort((a, b) => a.num - b.num);
+    } else if (state.sortBy === 'custom') {
+      out.sort((a, b) => (b.isCustom ? 1 : 0) - (a.isCustom ? 1 : 0) || a.num - b.num);
+    } else {
+      out.sort((a, b) => {
+        const as = (a.isCustom ? 400 : 0) + (a.image ? 200 : 0) + (a.isClassic ? 120 : 0) + (a.featured ? 40 : 0) + (a.rating || 0) * 4;
+        const bs = (b.isCustom ? 400 : 0) + (b.image ? 200 : 0) + (b.isClassic ? 120 : 0) + (b.featured ? 40 : 0) + (b.rating || 0) * 4;
+        if (bs !== as) return bs - as;
+        return a.num - b.num;
+      });
+    }
+
+    return out;
+  }
+
+  function matchPantry(selected) {
+    if (!selected.length) return [];
+    const normSel = selected.map(U.normalize).filter(Boolean);
+    if (!normSel.length) return [];
+    const all = getAllRecipes();
+    const hits = [];
+    for (let i = 0; i < all.length; i++) {
+      const r = all[i];
+      const tokens = r.pantryTokens || [];
+      if (!tokens.length) continue;
+      let matchedCount = 0;
+      const matched = [];
+      const missing = [];
+      for (let j = 0; j < tokens.length; j++) {
+        const tk = tokens[j];
+        let isHit = false;
+        for (let k = 0; k < normSel.length; k++) {
+          const p = normSel[k];
+          if (tk.norm.indexOf(p) !== -1 || p.indexOf(tk.norm) !== -1) {
+            isHit = true;
+            break;
+          }
+        }
+        if (isHit) {
+          matchedCount++;
+          matched.push(tk.raw);
+        } else {
+          missing.push(tk.raw);
+        }
+      }
+      if (matchedCount > 0) {
+        hits.push({
+          recipe: r,
+          matched,
+          missing,
+          ratio: matchedCount / tokens.length
+        });
+      }
+    }
+    hits.sort((a, b) => b.ratio - a.ratio || b.matched.length - a.matched.length || a.missing.length - b.missing.length);
+    return hits;
+  }
+
+  function getCategoryCounts() {
+    const counts = {};
+    const all = getAllRecipes();
+    for (let i = 0; i < all.length; i++) {
+      const c = all[i].category;
+      counts[c] = (counts[c] || 0) + 1;
+    }
+    return counts;
+  }
+
+  return {
+    state,
+    getAllRecipes,
+    findRecipe,
+    isFavorite,
+    toggleFavorite,
+    setNote,
+    getNote,
+    addRecipeToShoppingList,
+    addCustomShoppingItem,
+    toggleShoppingItem,
+    removeShoppingItem,
+    clearShoppingList,
+    setMeal,
+    clearMealPlan,
+    addCustomRecipe,
+    deleteCustomRecipe,
+    setViewMode,
+    resetFilters,
+    getFilteredRecipes,
+    matchPantry,
+    getCategoryCounts,
+    invalidateCache
+  };
+})();

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carnet de Table — 5 000 recettes maison de saison</title>
+  <meta name="description" content="Un grand cahier de cuisine indépendant rassemblant 5 000 recettes maison, triées par envie, saison, régime et contenu du frigo.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <div class="edition-bar">
+    <div class="container edition-bar-inner">
+      <span id="editionDate">Cahier de cuisine indépendant</span>
+      <span><strong id="editionTotalCount">5 000</strong> fiches testées <span class="hand-dot">•</span> 6 photos éditoriales <span class="hand-dot">•</span> Zéro pub, zéro compte requis</span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-main">
+      <button type="button" class="brand" data-nav="explorer" aria-label="Carnet de Table — Accueil">
+        <span class="brand-mark">Carnet de Table</span>
+        <span class="brand-note">n° familial</span>
+      </button>
+
+      <nav class="main-nav" aria-label="Navigation principale">
+        <button type="button" class="nav-btn is-active" data-nav="explorer">Recettes</button>
+        <button type="button" class="nav-btn" data-nav="categories">Catégories</button>
+        <button type="button" class="nav-btn" data-nav="pantry">Mon frigo</button>
+        <button type="button" class="nav-btn" data-nav="planner">Menu semaine</button>
+        <button type="button" class="nav-btn" data-nav="notebook">Mon carnet <span class="badge-count" id="navFavCount" data-zero="true"></span></button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="icon-pill" id="openRefBtn" title="Thermostats du four et conversions">
+          <span id="refIconSlot"></span>
+          <span class="hide-xs">Repères</span>
+        </button>
+        <button type="button" class="icon-pill" id="openShoppingBtn" aria-label="Ouvrir la liste de courses">
+          <span id="basketIconSlot"></span>
+          <span>Courses</span>
+          <span class="badge-count" id="shopCount" data-zero="true"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="appRoot">
+    <!-- Rendu dynamique par js/app.js -->
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <p class="footer-brand">Carnet de Table</p>
+        <p>Cinq mille recettes de tous les jours et des grands dimanches, rangées comme dans un vieux cahier relié — légères à charger, lisibles sans distraction, avec seulement six vraies photographies éditoriales.</p>
+        <p style="font-size:12.5px;color:var(--ink-muted);">Rassemblé à Lyon, Nantes, Lille &amp; Marseille par Claire, Thomas, Nadia, Samir, Julien, Camille et Mamie Odette.</p>
+      </div>
+      <div>
+        <p style="font-weight:600;color:var(--ink);margin-top:0;">Feuilleter</p>
+        <ul class="footer-links">
+          <li><button type="button" data-nav="explorer">Explorer les 5 000 recettes</button></li>
+          <li><button type="button" data-nav="categories">Sommaire des 12 chapitres</button></li>
+          <li><button type="button" data-nav="pantry">Que faire avec mon frigo ?</button></li>
+          <li><button type="button" data-nav="planner">Composer mon menu semaine</button></li>
+        </ul>
+      </div>
+      <div>
+        <p style="font-weight:600;color:var(--ink);margin-top:0;">Outils de cuisine</p>
+        <ul class="footer-links">
+          <li><button type="button" id="footerOpenRef">Thermostats four &amp; conversions</button></li>
+          <li><button type="button" id="footerOpenAdd">Ajouter une recette perso</button></li>
+          <li><button type="button" id="footerSurprise">Piocher une recette au hasard</button></li>
+          <li><button type="button" id="footerOpenShop">Liste de courses par rayon</button></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modale Fiche Recette -->
+  <div class="modal-backdrop" id="recipeModal" hidden role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
+    <div class="recipe-sheet" id="recipeSheet"></div>
+  </div>
+
+  <!-- Tiroir Liste de Courses -->
+  <div class="drawer-backdrop" id="shoppingDrawer" hidden role="dialog" aria-modal="true" aria-label="Liste de courses">
+    <div class="drawer-panel" id="shoppingPanel"></div>
+  </div>
+
+  <!-- Modale Repères de cuisine -->
+  <div class="modal-backdrop" id="refModal" hidden role="dialog" aria-modal="true" aria-label="Repères de cuisine">
+    <div class="modal-card" id="refModalCard"></div>
+  </div>
+
+  <!-- Modale Ajouter ma recette -->
+  <div class="modal-backdrop" id="addRecipeModal" hidden role="dialog" aria-modal="true" aria-label="Ajouter une recette">
+    <div class="modal-card" id="addRecipeCard"></div>
+  </div>
+
+  <!-- Minuteurs flottants -->
+  <div class="timer-tray" id="timerTray" aria-live="polite"></div>
+
+  <!-- Notification discrète -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Scripts chargés de manière synchrone (compatible file:// et localhost) -->
+  <script src="data/meta.js"></script>
+  <script src="data/recipes-classics.js"></script>
+  <script src="data/recipes-pack.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/hydrate.js"></script>
+  <script src="js/icons.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
