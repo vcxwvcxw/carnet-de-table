@@ -18,6 +18,8 @@
   const authModalCard = $('#authModalCard');
   const legalModal = $('#legalModal');
   const legalModalCard = $('#legalModalCard');
+  const installModal = $('#installModal');
+  const installModalCard = $('#installModalCard');
   const cookieBanner = $('#cookieBanner');
   const timerTray = $('#timerTray');
   const toastEl = $('#toast');
@@ -45,12 +47,23 @@
 
   const platform = detectPlatform();
 
+  let deferredInstallPrompt = null;
+
   function init() {
     $('#editionDate').textContent = `Édition du ${U.formatFrenchDate()}`;
     $('#editionTotalCount').textContent = S.getAllRecipes().length.toLocaleString('fr-FR');
+    $('#installIconSlot').innerHTML = I.ui('download');
     $('#refIconSlot').innerHTML = I.ui('thermometer');
     $('#userIconSlot').innerHTML = I.ui('user');
     $('#basketIconSlot').innerHTML = I.ui('basket');
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', e => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
 
     categoryCountsCache = S.getCategoryCounts();
     updateBadges();
@@ -1922,6 +1935,70 @@
     document.body.style.overflow = '';
   }
 
+  function openInstallModal() {
+    const canPwa = Boolean(deferredInstallPrompt);
+    installModalCard.innerHTML = `
+      <div class="modal-card-head">
+        <h2>Installer Carnet de Table sur votre téléphone</h2>
+        <button type="button" class="sheet-close" style="position:static;" id="closeInstallModal">${I.ui('close')}</button>
+      </div>
+      <div class="modal-card-body">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-md);">
+          <img src="images/app-icon.png" alt="Icône Carnet de Table" style="width:54px;height:54px;border-radius:12px;flex-shrink:0;">
+          <div>
+            <strong style="font-family:var(--font-serif);font-size:18px;">Carnet de Table</strong>
+            <div style="font-size:13px;color:var(--ink-soft);">20 000 recettes + 50 outils · Fonctionne en plein écran sur Android &amp; iPhone</div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="padding:14px 16px;border:1px solid var(--line-strong);border-radius:var(--radius-md);background:var(--card);">
+            <strong style="display:block;margin-bottom:4px;color:var(--accent);">Option 1 · Application Android (.apk)</strong>
+            <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink-soft);">Téléchargez directement le fichier d’installation Android signé (<code>carnet-de-table.apk</code>).</p>
+            <a href="downloads/carnet-de-table.apk" download="Carnet-de-Table.apk" class="btn btn-primary btn-sm" style="text-decoration:none;">
+              ${I.ui('download')} Télécharger le .apk (Android)
+            </a>
+          </div>
+
+          <div style="padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);">
+            <strong style="display:block;margin-bottom:4px;">Option 2 · Installation directe Web App (Android &amp; Chrome)</strong>
+            <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink-soft);">Ajoute l’icône sur l’écran d’accueil sans passer par un store.</p>
+            ${canPwa
+              ? `<button type="button" class="btn btn-ink btn-sm" id="triggerPwaBtn">Installer maintenant (1 clic)</button>`
+              : `<span style="font-size:12.5px;color:var(--ink-muted);">Dans Chrome / Edge : menu <strong>⋮</strong> → <strong>Installer l’application</strong> ou <strong>Ajouter à l’écran d’accueil</strong>.</span>`
+            }
+          </div>
+
+          <div style="padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--paper);">
+            <strong style="display:block;margin-bottom:4px;">Option 3 · iPhone / iPad (Safari)</strong>
+            <p style="margin:0;font-size:13.5px;color:var(--ink-soft);">Les iPhone n’acceptent pas les fichiers <code>.apk</code> : ouvrez le site dans <strong>Safari</strong>, touchez le bouton <strong>Partager</strong> (carré avec flèche ↑) puis <strong>Sur l’écran d’accueil</strong>.</p>
+          </div>
+        </div>
+      </div>
+    `;
+    installModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    $('#closeInstallModal').addEventListener('click', closeInstallModal);
+    const pwaBtn = $('#triggerPwaBtn');
+    if (pwaBtn && deferredInstallPrompt) {
+      pwaBtn.addEventListener('click', async () => {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('Application installée !');
+          closeInstallModal();
+        }
+        deferredInstallPrompt = null;
+      });
+    }
+  }
+
+  function closeInstallModal() {
+    installModal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
   // =========================================================
   // SURPRISE & ÉVÉNEMENTS DÉLÉGUÉS
   // =========================================================
@@ -1997,6 +2074,7 @@
     });
 
     // Boutons header & footer
+    $('#installAppBtn').addEventListener('click', openInstallModal);
     $('#openShoppingBtn').addEventListener('click', openShoppingDrawer);
     $('#openRefBtn').addEventListener('click', openRefModal);
     $('#openAuthBtn').addEventListener('click', () => openAuthModal('register'));
@@ -2006,6 +2084,7 @@
     $('#footerOpenShop').addEventListener('click', openShoppingDrawer);
     $('#footerOpenAuth').addEventListener('click', () => openAuthModal('register'));
     $('#footerOpenLegal').addEventListener('click', openLegalModal);
+    $('#footerInstallApp').addEventListener('click', openInstallModal);
     $('#footerOpenCookies').addEventListener('click', () => showCookieBanner(true));
 
     // Fermer modales au clic fond
@@ -2015,6 +2094,7 @@
     addRecipeModal.addEventListener('click', e => { if (e.target === addRecipeModal) { addRecipeModal.hidden = true; document.body.style.overflow = ''; } });
     authModal.addEventListener('click', e => { if (e.target === authModal) closeAuthModal(); });
     legalModal.addEventListener('click', e => { if (e.target === legalModal) closeLegalModal(); });
+    installModal.addEventListener('click', e => { if (e.target === installModal) closeInstallModal(); });
 
     // Raccourcis clavier utiles (/, Ctrl+K, Échap)
     document.addEventListener('keydown', e => {
@@ -2025,6 +2105,7 @@
         else if (!addRecipeModal.hidden) { addRecipeModal.hidden = true; document.body.style.overflow = ''; }
         else if (!authModal.hidden) closeAuthModal();
         else if (!legalModal.hidden) closeLegalModal();
+        else if (!installModal.hidden) closeInstallModal();
       }
       if ((e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
         const inp = $('#heroSearchInput');

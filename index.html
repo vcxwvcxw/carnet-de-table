@@ -8,10 +8,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>Carnet de Table — 20 000 recettes maison &amp; de fête</title>
   <meta name="description" content="Un grand cahier de cuisine indépendant rassemblant 20 000 recettes maison et de Noël, triées par envie, saison, régime et contenu du frigo.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="images/app-icon.png">
+  <link rel="icon" type="image/png" href="images/app-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20003">
+  <link rel="stylesheet" href="css/style.css?v=20004">
 </head>
 <body>
 
@@ -39,6 +42,10 @@
       </nav>
 
       <div class="header-actions">
+        <button type="button" class="icon-pill" id="installAppBtn" style="border-color:var(--accent);color:var(--accent-dark);background:var(--accent-tint);" title="Installer sur iPhone ou Android (.apk)">
+          <span id="installIconSlot"></span>
+          <span>Installer l’app !</span>
+        </button>
         <button type="button" class="icon-pill" id="openRefBtn" title="Thermostats du four et conversions">
           <span id="refIconSlot"></span>
           <span class="hide-xs">Repères</span>
@@ -86,6 +93,7 @@
           <li><button type="button" id="footerOpenShop">Liste de courses par rayon</button></li>
           <li><button type="button" id="footerOpenAuth">Compte membre</button></li>
           <li><button type="button" id="footerOpenLegal">CGU &amp; Confidentialité</button></li>
+          <li><button type="button" id="footerInstallApp">Installer l’app ! (.apk / iOS)</button></li>
           <li><button type="button" id="footerOpenCookies">Gérer les cookies</button></li>
         </ul>
       </div>
@@ -122,6 +130,11 @@
     <div class="modal-card" id="legalModalCard"></div>
   </div>
 
+  <!-- Modale Installer l'app -->
+  <div class="modal-backdrop" id="installModal" hidden role="dialog" aria-modal="true" aria-label="Installer l'application">
+    <div class="modal-card" id="installModalCard"></div>
+  </div>
+
   <!-- Bandeau Cookies RGPD -->
   <div class="cookie-banner" id="cookieBanner" hidden role="dialog" aria-label="Gestion des cookies"></div>
 
@@ -132,14 +145,14 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Scripts chargés de manière synchrone (compatible file:// et localhost) -->
-  <script src="data/meta.js?v=20003"></script>
-  <script src="data/recipes-classics.js?v=20003"></script>
-  <script src="data/recipes-pack.js?v=20003"></script>
-  <script src="js/utils.js?v=20003"></script>
-  <script src="js/hydrate.js?v=20003"></script>
-  <script src="js/icons.js?v=20003"></script>
-  <script src="js/state.js?v=20003"></script>
-  <script src="js/atelier.js?v=20003"></script>
-  <script src="js/app.js?v=20003"></script>
+  <script src="data/meta.js?v=20004"></script>
+  <script src="data/recipes-classics.js?v=20004"></script>
+  <script src="data/recipes-pack.js?v=20004"></script>
+  <script src="js/utils.js?v=20004"></script>
+  <script src="js/hydrate.js?v=20004"></script>
+  <script src="js/icons.js?v=20004"></script>
+  <script src="js/state.js?v=20004"></script>
+  <script src="js/atelier.js?v=20004"></script>
+  <script src="js/app.js?v=20004"></script>
 </body>
 </html>

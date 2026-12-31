@@ -1,0 +1,19 @@
+{
+  "name": "Carnet de Table",
+  "short_name": "Carnet Table",
+  "description": "20 000 recettes maison & de fête + 50 outils pratiques hors ligne.",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#FAF6F0",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "images/app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
