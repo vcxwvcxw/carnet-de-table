@@ -24,11 +24,15 @@
   const timerTray = $('#timerTray');
   const toastEl = $('#toast');
 
-  let notebookTab = 'favorites'; // favorites | notes | custom
+  let notebookTab = 'favorites'; // favorites | notes | custom | recent
   let toastTimer = null;
   let searchDebounce = null;
   let plannerPickingSlot = null; // { day, slot }
   let categoryCountsCache = null;
+  let cuisinesListCache = null;
+  let cookModeStep = 0;
+  let cookModeActive = false;
+  let wakeLockSentinel = null;
 
   // =========================================================
   // INITIALISATION GLOBALE
@@ -66,6 +70,7 @@
     });
 
     categoryCountsCache = S.getCategoryCounts();
+    cuisinesListCache = S.getCuisinesList();
     updateBadges();
     updateAuthButton();
     bindGlobalEvents();
@@ -144,6 +149,12 @@
   }
 
   function budgetLabel(b) {
+    if (b === 1) return '€ · ~1,50 €/pers.';
+    if (b === 2) return '€€ · ~3,50 €/pers.';
+    return '€€€ · ~6,50 €/pers.';
+  }
+
+  function budgetShort(b) {
     if (b === 1) return '€';
     if (b === 2) return '€€';
     return '€€€';
@@ -161,6 +172,7 @@
     let n = 0;
     if (st.search.trim()) n++;
     if (st.category !== 'all') n++;
+    if (st.cuisineFilter !== 'all') n++;
     if (st.timeFilter !== 'all') n++;
     if (st.difficulty !== 'all') n++;
     if (st.budget !== 'all') n++;
@@ -305,6 +317,11 @@
               <option value="ete" ${S.state.season === 'ete' ? 'selected' : ''}>Été</option>
               <option value="automne" ${S.state.season === 'automne' ? 'selected' : ''}>Automne</option>
               <option value="hiver" ${S.state.season === 'hiver' ? 'selected' : ''}>Hiver</option>
+            </select>
+
+            <select class="filter-select" id="filterCuisine" aria-label="Filtrer par cuisine">
+              <option value="all" ${S.state.cuisineFilter === 'all' ? 'selected' : ''}>Toutes cuisines</option>
+              ${(cuisinesListCache || []).map(c => `<option value="${U.escapeHtml(c)}" ${S.state.cuisineFilter === c ? 'selected' : ''}>${U.escapeHtml(c)}</option>`).join('')}
             </select>
 
             <select class="filter-select" id="filterBudget" aria-label="Filtrer par budget">
@@ -460,7 +477,7 @@
             <div class="card-meta-list">
               <span class="card-meta-item">${I.ui('clock')} ${U.formatMinutes(r.totalTime)}</span>
               <span class="card-meta-item">${U.escapeHtml(r.difficulty)}</span>
-              <span class="card-meta-item">${budgetLabel(r.budget)}</span>
+              <span class="card-meta-item">${budgetShort(r.budget)}</span>
             </div>
             <button type="button" class="fav-btn ${fav ? 'is-fav' : ''}" data-toggle-fav="${U.escapeHtml(r.id)}" aria-label="${fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${fav}">
               ${fav ? I.ui('heartFilled') : I.ui('heart')}
@@ -484,7 +501,7 @@
         <span class="index-col-hide-sm" style="font-size:13px;color:${cat.accent};font-weight:500;">${U.escapeHtml(cat.shortName)}</span>
         <span class="index-col-hide-md" style="font-size:13px;color:var(--ink-muted);">${U.escapeHtml(r.cuisine)}</span>
         <span style="font-size:13px;color:var(--ink-soft);">${U.formatMinutes(r.totalTime)}</span>
-        <span class="index-col-hide-md" style="font-size:13px;color:var(--ink-muted);">${budgetLabel(r.budget)}</span>
+        <span class="index-col-hide-md" style="font-size:13px;color:var(--ink-muted);">${budgetShort(r.budget)}</span>
         <button type="button" class="fav-btn ${fav ? 'is-fav' : ''}" data-toggle-fav="${U.escapeHtml(r.id)}" aria-label="Favori">
           ${fav ? I.ui('heartFilled') : I.ui('heart')}
         </button>
@@ -573,6 +590,7 @@
     bindSelect('#filterTime', 'timeFilter');
     bindSelect('#filterDiet', 'diet');
     bindSelect('#filterSeason', 'season');
+    bindSelect('#filterCuisine', 'cuisineFilter');
     bindSelect('#filterBudget', 'budget');
     bindSelect('#sortSelect', 'sortBy');
 
@@ -993,12 +1011,17 @@
     const favRecipes = S.state.favorites.map(S.findRecipe).filter(Boolean);
     const notedRecipes = Object.keys(S.state.notes).map(S.findRecipe).filter(Boolean);
     const customRecipes = S.state.customRecipes.map(r => S.findRecipe(r.id)).filter(Boolean);
+    const recentRecipes = (S.state.recent || []).map(S.findRecipe).filter(Boolean);
 
     let listHtml = '';
     if (notebookTab === 'favorites') {
       listHtml = favRecipes.length
         ? `<div class="recipe-grid">${favRecipes.map(r => renderRecipeCard(r)).join('')}</div>`
         : `<div class="empty-state"><h3>Aucun favori pour l’instant</h3><p>Cliquez sur le cœur d’une fiche pour la garder sous la main dans votre carnet.</p><button type="button" class="btn btn-primary" data-nav="explorer">Parcourir les recettes</button></div>`;
+    } else if (notebookTab === 'recent') {
+      listHtml = recentRecipes.length
+        ? `<div class="recipe-grid">${recentRecipes.map(r => renderRecipeCard(r)).join('')}</div>`
+        : `<div class="empty-state"><h3>Aucune recette consultée récemment</h3><p>Les 12 dernières fiches que vous ouvrez apparaîtront automatiquement ici.</p></div>`;
     } else if (notebookTab === 'notes') {
       listHtml = notedRecipes.length
         ? `<div class="recipe-grid">${notedRecipes.map(r => renderRecipeCard(r, `
@@ -1027,6 +1050,7 @@
 
         <div class="notebook-tabs">
           <button type="button" class="cat-chip ${notebookTab === 'favorites' ? 'is-active' : ''}" data-nbtab="favorites" style="--chip-accent:var(--ink);">Favoris (${favRecipes.length})</button>
+          <button type="button" class="cat-chip ${notebookTab === 'recent' ? 'is-active' : ''}" data-nbtab="recent" style="--chip-accent:var(--ink);">Récents (${recentRecipes.length})</button>
           <button type="button" class="cat-chip ${notebookTab === 'notes' ? 'is-active' : ''}" data-nbtab="notes" style="--chip-accent:var(--ink);">Mes notes (${notedRecipes.length})</button>
           <button type="button" class="cat-chip ${notebookTab === 'custom' ? 'is-active' : ''}" data-nbtab="custom" style="--chip-accent:var(--ink);">Mes fiches (${customRecipes.length})</button>
         </div>
@@ -1098,6 +1122,9 @@
     if (!r) return;
     S.state.activeRecipeId = id;
     S.state.activeServings = r.servings || 4;
+    S.addRecent(id);
+    cookModeActive = false;
+    cookModeStep = 0;
     if (pushHash) {
       history.replaceState(null, '', `#recette=${r.id}`);
     }
@@ -1107,7 +1134,24 @@
     document.body.style.overflow = 'hidden';
   }
 
+  function releaseWakeLock() {
+    if (wakeLockSentinel) {
+      wakeLockSentinel.release().catch(() => {});
+      wakeLockSentinel = null;
+    }
+  }
+
+  async function requestWakeLock() {
+    if ('wakeLock' in navigator && !wakeLockSentinel) {
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+      } catch (e) {}
+    }
+  }
+
   function closeRecipeModal() {
+    cookModeActive = false;
+    releaseWakeLock();
     recipeModal.hidden = true;
     document.body.style.overflow = '';
     if (window.location.hash.startsWith('#recette=')) {
@@ -1154,18 +1198,36 @@
       </div>
 
       <div class="sheet-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="sheetCookModeBtn">Mode Cuisine (mains libres)</button>
         <button type="button" class="btn ${fav ? 'btn-primary' : 'btn-ghost'} btn-sm" id="sheetFavBtn">
-          ${fav ? I.ui('heartFilled') : I.ui('heart')} ${fav ? 'Dans mes favoris' : 'Ajouter aux favoris'}
+          ${fav ? I.ui('heartFilled') : I.ui('heart')} ${fav ? 'Dans mes favoris' : 'Favori'}
         </button>
         <button type="button" class="btn btn-ink btn-sm" id="sheetAddShopBtn">${I.ui('basket')} Ajouter aux courses</button>
         <select class="filter-select" id="sheetPlanSelect" aria-label="Planifier dans la semaine">
           <option value="">+ Mettre au menu…</option>
           ${M.days.map(d => `<option value="${d}|midi">${d} midi</option><option value="${d}|soir">${d} soir</option>`).join('')}
         </select>
+        <button type="button" class="btn btn-ghost btn-sm" id="sheetShareBtn">Partager</button>
         <button type="button" class="btn btn-ghost btn-sm" id="sheetPrintBtn">${I.ui('print')} Imprimer</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="sheetCopyBtn">${I.ui('copy')} Copier le lien</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="sheetCopyBtn">${I.ui('copy')} Lien</button>
         ${r.isCustom ? `<button type="button" class="btn btn-ghost btn-sm" id="sheetDelCustomBtn" style="color:var(--wine);">${I.ui('trash')} Supprimer</button>` : ''}
       </div>
+
+      ${cookModeActive ? `
+        <div class="cook-focus-panel">
+          <div class="cook-focus-top">
+            <span class="cook-step-badge">Étape ${cookModeStep + 1} sur ${r.steps.length}</span>
+            <span style="font-size:12.5px;color:var(--sage);font-weight:500;">Écran maintenu allumé</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="exitCookModeBtn">Quitter le mode cuisine</button>
+          </div>
+          <div class="cook-progress-track"><div class="cook-progress-fill" style="width:${Math.round((cookModeStep + 1) / r.steps.length * 100)}%"></div></div>
+          <div class="cook-focus-text">${U.decorateStepWithTimers(r.steps[cookModeStep], r.title)}</div>
+          <div class="cook-focus-nav">
+            <button type="button" class="btn btn-ghost" id="cookPrevBtn" ${cookModeStep === 0 ? 'disabled' : ''}>← Précédente</button>
+            <button type="button" class="btn btn-primary" id="cookNextBtn">${cookModeStep === r.steps.length - 1 ? 'Terminer ✓' : 'Étape suivante →'}</button>
+          </div>
+        </div>
+      ` : ''}
 
       <div class="sheet-body">
         <div class="sheet-col">
@@ -1228,6 +1290,41 @@
     `;
 
     $('#closeRecipeBtn').addEventListener('click', closeRecipeModal);
+
+    $('#sheetCookModeBtn').addEventListener('click', () => {
+      cookModeActive = !cookModeActive;
+      if (cookModeActive) requestWakeLock();
+      else releaseWakeLock();
+      drawRecipeSheet(r);
+    });
+
+    if (cookModeActive) {
+      $('#exitCookModeBtn').addEventListener('click', () => {
+        cookModeActive = false;
+        releaseWakeLock();
+        drawRecipeSheet(r);
+      });
+      $('#cookPrevBtn').addEventListener('click', () => {
+        if (cookModeStep > 0) { cookModeStep--; drawRecipeSheet(r); }
+      });
+      $('#cookNextBtn').addEventListener('click', () => {
+        if (cookModeStep < r.steps.length - 1) { cookModeStep++; drawRecipeSheet(r); }
+        else { cookModeActive = false; releaseWakeLock(); drawRecipeSheet(r); showToast('Bon appétit !'); }
+      });
+    }
+
+    $('#sheetShareBtn').addEventListener('click', async () => {
+      const url = `${window.location.origin}${window.location.pathname}#recette=${r.id}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: r.title, text: r.subtitle, url });
+          return;
+        } catch (e) {}
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(`${r.title} — ${url}`).then(() => showToast('Texte & lien prêts à coller !'));
+      }
+    });
 
     $('#scaleMinus').addEventListener('click', () => {
       if (S.state.activeServings > 1) {

@@ -9,7 +9,8 @@ window.CarnetState = (function () {
     viewMode: 'carnet_viewmode_v2',
     cookieConsent: 'carnet_cookies_v2',
     currentUser: 'carnet_user_v2',
-    accounts: 'carnet_accounts_v2'
+    accounts: 'carnet_accounts_v2',
+    recent: 'carnet_recent_v2'
   };
 
   const state = {
@@ -17,6 +18,7 @@ window.CarnetState = (function () {
     viewMode: U.safeGet(KEYS.viewMode, 'grid'), // grid | index
     search: '',
     category: 'all',
+    cuisineFilter: 'all',
     timeFilter: 'all', // all | quick | medium | slow
     difficulty: 'all',
     budget: 'all',
@@ -36,6 +38,7 @@ window.CarnetState = (function () {
     cookieConsent: U.safeGet(KEYS.cookieConsent, null), // { status, ads, analytics, updatedAt }
     currentUser: U.safeGet(KEYS.currentUser, null),     // { name, email, dietPref, acceptedCguAt }
     accounts: U.safeGet(KEYS.accounts, {}),
+    recent: U.safeGet(KEYS.recent, []),
 
     pantrySelected: ['œufs', 'tomates', 'ail'],
     pantryLimit: 24,
@@ -208,6 +211,7 @@ window.CarnetState = (function () {
   function resetFilters() {
     state.search = '';
     state.category = 'all';
+    state.cuisineFilter = 'all';
     state.timeFilter = 'all';
     state.difficulty = 'all';
     state.budget = 'all';
@@ -235,6 +239,7 @@ window.CarnetState = (function () {
     for (let i = 0; i < all.length; i++) {
       const r = all[i];
       if (state.category !== 'all' && r.category !== state.category) continue;
+      if (state.cuisineFilter !== 'all' && r.cuisine !== state.cuisineFilter) continue;
       if (favSet && !favSet.has(r.id)) continue;
       if (state.onlyPhotos && !r.image) continue;
       if (state.onlyFestive && !r.isFestive) continue;
@@ -424,6 +429,21 @@ window.CarnetState = (function () {
     U.safeSet(KEYS.currentUser, null);
   }
 
+  function addRecent(recipeId) {
+    if (!recipeId) return;
+    state.recent = [recipeId].concat(state.recent.filter(id => id !== recipeId)).slice(0, 12);
+    U.safeSet(KEYS.recent, state.recent);
+  }
+
+  function getCuisinesList() {
+    const set = new Set();
+    const all = getAllRecipes();
+    for (let i = 0; i < all.length; i++) {
+      if (all[i].cuisine) set.add(all[i].cuisine);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
+  }
+
   function deleteCurrentAccount() {
     if (!state.currentUser) return;
     delete state.accounts[state.currentUser.email];
@@ -459,6 +479,8 @@ window.CarnetState = (function () {
     registerAccount,
     loginAccount,
     logoutAccount,
-    deleteCurrentAccount
+    deleteCurrentAccount,
+    addRecent,
+    getCuisinesList
   };
 })();
