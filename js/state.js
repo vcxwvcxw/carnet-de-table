@@ -269,8 +269,8 @@ window.CarnetState = (function () {
       out.sort((a, b) => (b.isCustom ? 1 : 0) - (a.isCustom ? 1 : 0) || a.num - b.num);
     } else {
       out.sort((a, b) => {
-        const as = (a.isCustom ? 400 : 0) + (a.image ? 200 : 0) + (a.isClassic ? 120 : 0) + (a.featured ? 40 : 0) + (a.rating || 0) * 4;
-        const bs = (b.isCustom ? 400 : 0) + (b.image ? 200 : 0) + (b.isClassic ? 120 : 0) + (b.featured ? 40 : 0) + (b.rating || 0) * 4;
+        const as = (a.isCustom ? 400 : 0) + (a.featuredScore || 0);
+        const bs = (b.isCustom ? 400 : 0) + (b.featuredScore || 0);
         if (bs !== as) return bs - as;
         return a.num - b.num;
       });

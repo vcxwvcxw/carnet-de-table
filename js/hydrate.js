@@ -42,6 +42,7 @@
       ...c,
       num: num++,
       totalTime: (c.prepTime || 0) + (c.cookTime || 0),
+      featuredScore: (c.image ? 200 : 0) + 120 + (c.featured ? 40 : 0) + (c.rating || 0) * 4,
       searchBlob: '',
       pantryTokens: [],
       isClassic: true
@@ -57,12 +58,15 @@
       dietTags, stories, tips, pairings, ingredients: ingDict, recipes
     } = pack;
 
-    // Pre-normalize dictionary ingredient names once
+    // Pre-normalize dictionary & lookup tables once (fast hydration for 20 000+ recipes)
     const ingNorms = ingDict.map(entry => U.normalize(entry[0]));
+    const catNorms = categories.map(U.normalize);
+    const cuiNorms = cuisines.map(U.normalize);
+    const autNorms = authors.map(U.normalize);
+    const dietNorms = dietTags.map(U.normalize);
 
     for (let i = 0; i < recipes.length; i++) {
       const t = recipes[i];
-      // [id, title, subtitle, catIdx, cuiIdx, authorIdx, prep, cook, rest, servings, diffIdx, budget, seasonMask, dietMask, r10, imgIdx, featured, storyIdx, tipIdx, pairIdx, ingTuples, steps]
       const catId = categories[t[3]];
       const sMask = t[12];
       const recSeasons = [];
@@ -71,8 +75,12 @@
       }
       const dMask = t[13];
       const recDiet = [];
+      const recDietNorms = [];
       for (let b = 0; b < dietTags.length; b++) {
-        if (dMask & (1 << b)) recDiet.push(dietTags[b]);
+        if (dMask & (1 << b)) {
+          recDiet.push(dietTags[b]);
+          recDietNorms.push(dietNorms[b]);
+        }
       }
 
       const rawIngs = t[20];
@@ -102,10 +110,10 @@
       const subtitle = t[2];
       const prep = t[6];
       const cook = t[7];
-
       const isFeatured = (t[16] & 1) !== 0;
       const isFestive = (t[16] & 2) !== 0;
       const recTags = isFestive ? ['noel', 'fetes', 'reveillon'] : [];
+      const ratingVal = t[14] / 10;
 
       const rec = {
         id: t[0],
@@ -125,7 +133,8 @@
         season: recSeasons,
         dietary: recDiet,
         tags: recTags,
-        rating: t[14] / 10,
+        rating: ratingVal,
+        featuredScore: (isFeatured ? 40 : 0) + ratingVal * 4,
         image: null,
         featured: isFeatured,
         isFestive: isFestive,
@@ -134,7 +143,7 @@
         pairing: pairings[t[19]],
         ingredients: expandedIngs,
         steps: t[21],
-        searchBlob: U.normalize(title + ' ' + subtitle + ' ' + catId + ' ' + cuisine + ' ' + author + ' ' + recDiet.join(' ') + ' ' + recTags.join(' ')) + ' ' + ingNameParts.join(' '),
+        searchBlob: U.normalize(title + ' ' + subtitle) + ' ' + catNorms[t[3]] + ' ' + cuiNorms[t[4]] + ' ' + autNorms[t[5]] + ' ' + recDietNorms.join(' ') + (isFestive ? ' noel fetes reveillon' : '') + ' ' + ingNameParts.join(' '),
         pantryTokens: pantryTokens,
         isClassic: false
       };
