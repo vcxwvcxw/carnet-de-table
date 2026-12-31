@@ -98,6 +98,7 @@
     if (st.season !== 'all') n++;
     if (st.onlyPhotos) n++;
     if (st.onlyFavorites) n++;
+    if (st.onlyFestive) n++;
     return n;
   }
 
@@ -155,6 +156,7 @@
             </div>
             <div class="hero-meta-row">
               <button type="button" class="btn btn-ink btn-sm" id="surpriseBtn">${I.ui('shuffle')} Surprenez-moi</button>
+              <button type="button" class="btn btn-primary btn-sm" id="heroNoelBtn">Spécial Noël &amp; Fêtes (2 000)</button>
               <button type="button" class="btn btn-ghost btn-sm" data-quick-season="${currentSeason}">De saison (${U.seasonLabel(currentSeason)})</button>
               <button type="button" class="btn btn-ghost btn-sm" data-quick-time="quick">Prêtes en 25 min</button>
               <span class="hero-stat"><strong>6</strong> photos · <strong>${allCount.toLocaleString('fr-FR')}</strong> fiches</span>
@@ -242,6 +244,9 @@
               <option value="3" ${S.state.budget === '3' ? 'selected' : ''}>€€€ Grande occasion</option>
             </select>
 
+            <button type="button" class="toggle-chip ${S.state.onlyFestive ? 'is-active' : ''}" id="toggleFestiveBtn">
+              Noël &amp; Fêtes (2 000)
+            </button>
             <button type="button" class="toggle-chip ${S.state.onlyPhotos ? 'is-active' : ''}" id="togglePhotosBtn">
               ${I.ui('camera')} Avec photo (6)
             </button>
@@ -355,6 +360,7 @@
       `<span class="diet-pill">${dietLabel(d)}</span>`
     ).join('');
     const classicBadge = r.isClassic ? `<span class="diet-pill is-classic">Classique</span>` : '';
+    const festiveBadge = r.isFestive ? `<span class="diet-pill is-classic">Noël &amp; Fêtes</span>` : '';
     const customBadge = r.isCustom ? `<span class="diet-pill is-classic">Ma fiche</span>` : '';
 
     // Strictement aucune balise <img> sur les fiches sans photo (seules les 6 photos réelles s'affichent)
@@ -375,7 +381,7 @@
           <button type="button" class="card-title-btn" data-open-recipe="${U.escapeHtml(r.id)}">${U.escapeHtml(r.title)}</button>
           <p class="card-subtitle">${U.escapeHtml(r.subtitle)}</p>
           ${extraHtml || ''}
-          <div class="card-tags">${customBadge}${classicBadge}${dietBadges}</div>
+          <div class="card-tags">${customBadge}${classicBadge}${festiveBadge}${dietBadges}</div>
           <div class="card-footer">
             <div class="card-meta-list">
               <span class="card-meta-item">${I.ui('clock')} ${U.formatMinutes(r.totalTime)}</span>
@@ -495,6 +501,24 @@
     bindSelect('#filterSeason', 'season');
     bindSelect('#filterBudget', 'budget');
     bindSelect('#sortSelect', 'sortBy');
+
+    const noelBtn = $('#heroNoelBtn');
+    if (noelBtn) noelBtn.addEventListener('click', () => {
+      S.resetFilters();
+      S.state.onlyFestive = true;
+      S.state.page = 1;
+      renderExplorer();
+      const anchor = $('#catalogAnchor');
+      if (anchor) anchor.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    const festBtn = $('#toggleFestiveBtn');
+    if (festBtn) festBtn.addEventListener('click', () => {
+      S.state.onlyFestive = !S.state.onlyFestive;
+      S.state.page = 1;
+      festBtn.classList.toggle('is-active', S.state.onlyFestive);
+      renderResultsOnly();
+    });
 
     const phBtn = $('#togglePhotosBtn');
     if (phBtn) phBtn.addEventListener('click', () => {

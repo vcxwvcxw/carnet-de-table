@@ -1,7 +1,7 @@
 window.CARNET_META = {
   brand: 'Carnet de Table',
-  tagline: 'Cinq mille recettes de maison, rangées par envie, saison et fond de placard.',
-  edition: 'Cahier de cuisine indépendant · Grand répertoire de 5 000 fiches',
+  tagline: 'Sept mille recettes de maison et de fête, rangées par envie, saison et fond de placard.',
+  edition: 'Cahier de cuisine indépendant · Grand répertoire de 7 000 fiches',
   credits: 'Rassemblé à Lyon, Nantes, Lille & Marseille par Claire, Thomas, Nadia, Samir, Julien, Camille et Mamie Odette.',
   maxPhotos: 6,
 

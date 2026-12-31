@@ -103,6 +103,10 @@
       const prep = t[6];
       const cook = t[7];
 
+      const isFeatured = (t[16] & 1) !== 0;
+      const isFestive = (t[16] & 2) !== 0;
+      const recTags = isFestive ? ['noel', 'fetes', 'reveillon'] : [];
+
       const rec = {
         id: t[0],
         num: num++,
@@ -120,16 +124,17 @@
         budget: t[11],
         season: recSeasons,
         dietary: recDiet,
-        tags: [],
+        tags: recTags,
         rating: t[14] / 10,
         image: null,
-        featured: t[16] === 1,
+        featured: isFeatured,
+        isFestive: isFestive,
         story: stories[t[17]],
         tip: tips[t[18]],
         pairing: pairings[t[19]],
         ingredients: expandedIngs,
         steps: t[21],
-        searchBlob: U.normalize(title + ' ' + subtitle + ' ' + catId + ' ' + cuisine + ' ' + author + ' ' + recDiet.join(' ')) + ' ' + ingNameParts.join(' '),
+        searchBlob: U.normalize(title + ' ' + subtitle + ' ' + catId + ' ' + cuisine + ' ' + author + ' ' + recDiet.join(' ') + ' ' + recTags.join(' ')) + ' ' + ingNameParts.join(' '),
         pantryTokens: pantryTokens,
         isClassic: false
       };

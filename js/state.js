@@ -21,6 +21,7 @@ window.CarnetState = (function () {
     season: 'all',
     onlyPhotos: false,
     onlyFavorites: false,
+    onlyFestive: false,
     sortBy: 'featured', // featured | fast | alpha | num | custom
     page: 1,
 
@@ -205,6 +206,7 @@ window.CarnetState = (function () {
     state.season = 'all';
     state.onlyPhotos = false;
     state.onlyFavorites = false;
+    state.onlyFestive = false;
     state.sortBy = 'featured';
     state.page = 1;
   }
@@ -226,6 +228,7 @@ window.CarnetState = (function () {
       if (state.category !== 'all' && r.category !== state.category) continue;
       if (favSet && !favSet.has(r.id)) continue;
       if (state.onlyPhotos && !r.image) continue;
+      if (state.onlyFestive && !r.isFestive) continue;
 
       const total = r.totalTime;
       if (state.timeFilter === 'quick' && total > 25) continue;
