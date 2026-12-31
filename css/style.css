@@ -2351,6 +2351,181 @@ svg {
 }
 
 /* =========================================================
+   ATELIER & VIE PRATIQUE (50 FONCTIONNALITÉS RÉELLES)
+   ========================================================= */
+
+.atelier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 36px;
+}
+
+.tool-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.tool-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-soft);
+}
+
+.tool-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.tool-cat-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.tool-num {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.tool-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 17.5px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.tool-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+
+.atelier-workspace {
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  margin-bottom: 28px;
+  box-shadow: var(--shadow-soft);
+}
+
+.tool-list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 14px;
+}
+
+.tool-list-item:last-child {
+  border-bottom: none;
+}
+
+.tool-result-box {
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.ttt-board {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.ttt-cell {
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper);
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.memory-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(64px, 88px));
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.memory-card {
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line-strong);
+  background: var(--paper-warm);
+  font-size: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.memory-card.is-open {
+  background: var(--card);
+  border-color: var(--accent);
+}
+
+.breath-circle {
+  width: 132px;
+  height: 132px;
+  margin: 16px auto;
+  border-radius: 999px;
+  background: var(--sage-tint);
+  border: 2px solid var(--sage);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--sage);
+  transition: transform 3.8s ease-in-out;
+}
+
+.breath-circle.is-inhale {
+  transform: scale(1.24);
+}
+
+@media (max-width: 1020px) {
+  .atelier-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .atelier-grid {
+    grid-template-columns: 1fr;
+  }
+  .atelier-workspace {
+    padding: 16px;
+  }
+}
+
+/* =========================================================
    IMPRESSION PROPRE D'UNE FICHE RECETTE
    ========================================================= */
 

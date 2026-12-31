@@ -174,6 +174,7 @@
     else if (sec === 'pantry') renderPantryView();
     else if (sec === 'planner') renderPlannerView();
     else if (sec === 'notebook') renderNotebookView();
+    else if (sec === 'atelier' && window.CarnetAtelier) window.CarnetAtelier.renderMain(root, showToast);
   }
 
   // =========================================================
