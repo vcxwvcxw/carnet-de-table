@@ -8,14 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20000">
+  <link rel="stylesheet" href="css/style.css?v=20001">
 </head>
 <body>
 
   <div class="edition-bar">
     <div class="container edition-bar-inner">
       <span id="editionDate">Cahier de cuisine indépendant</span>
-      <span><strong id="editionTotalCount">20 000</strong> fiches testées <span class="hand-dot">•</span> 6 photos éditoriales <span class="hand-dot">•</span> Zéro pub, zéro compte requis</span>
+      <span><strong id="editionTotalCount">20 000</strong> fiches testées <span class="hand-dot">•</span> 6 photos éditoriales <span class="hand-dot">•</span> Édition avec espace membre</span>
     </div>
   </div>
 
@@ -38,6 +38,10 @@
         <button type="button" class="icon-pill" id="openRefBtn" title="Thermostats du four et conversions">
           <span id="refIconSlot"></span>
           <span class="hide-xs">Repères</span>
+        </button>
+        <button type="button" class="icon-pill" id="openAuthBtn" aria-label="Compte membre">
+          <span id="userIconSlot"></span>
+          <span id="authBtnLabel">Compte</span>
         </button>
         <button type="button" class="icon-pill" id="openShoppingBtn" aria-label="Ouvrir la liste de courses">
           <span id="basketIconSlot"></span>
@@ -75,6 +79,9 @@
           <li><button type="button" id="footerOpenAdd">Ajouter une recette perso</button></li>
           <li><button type="button" id="footerSurprise">Piocher une recette au hasard</button></li>
           <li><button type="button" id="footerOpenShop">Liste de courses par rayon</button></li>
+          <li><button type="button" id="footerOpenAuth">Compte membre</button></li>
+          <li><button type="button" id="footerOpenLegal">CGU &amp; Confidentialité</button></li>
+          <li><button type="button" id="footerOpenCookies">Gérer les cookies</button></li>
         </ul>
       </div>
     </div>
@@ -100,6 +107,19 @@
     <div class="modal-card" id="addRecipeCard"></div>
   </div>
 
+  <!-- Modale Compte Membre -->
+  <div class="modal-backdrop" id="authModal" hidden role="dialog" aria-modal="true" aria-label="Compte membre">
+    <div class="modal-card" id="authModalCard"></div>
+  </div>
+
+  <!-- Modale CGU / Mentions légales / Cookies -->
+  <div class="modal-backdrop" id="legalModal" hidden role="dialog" aria-modal="true" aria-label="CGU et Confidentialité">
+    <div class="modal-card" id="legalModalCard"></div>
+  </div>
+
+  <!-- Bandeau Cookies RGPD -->
+  <div class="cookie-banner" id="cookieBanner" hidden role="dialog" aria-label="Gestion des cookies"></div>
+
   <!-- Minuteurs flottants -->
   <div class="timer-tray" id="timerTray" aria-live="polite"></div>
 
@@ -107,13 +127,13 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Scripts chargés de manière synchrone (compatible file:// et localhost) -->
-  <script src="data/meta.js?v=20000"></script>
-  <script src="data/recipes-classics.js?v=20000"></script>
-  <script src="data/recipes-pack.js?v=20000"></script>
-  <script src="js/utils.js?v=20000"></script>
-  <script src="js/hydrate.js?v=20000"></script>
-  <script src="js/icons.js?v=20000"></script>
-  <script src="js/state.js?v=20000"></script>
-  <script src="js/app.js?v=20000"></script>
+  <script src="data/meta.js?v=20001"></script>
+  <script src="data/recipes-classics.js?v=20001"></script>
+  <script src="data/recipes-pack.js?v=20001"></script>
+  <script src="js/utils.js?v=20001"></script>
+  <script src="js/hydrate.js?v=20001"></script>
+  <script src="js/icons.js?v=20001"></script>
+  <script src="js/state.js?v=20001"></script>
+  <script src="js/app.js?v=20001"></script>
 </body>
 </html>

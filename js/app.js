@@ -14,6 +14,11 @@
   const refModalCard = $('#refModalCard');
   const addRecipeModal = $('#addRecipeModal');
   const addRecipeCard = $('#addRecipeCard');
+  const authModal = $('#authModal');
+  const authModalCard = $('#authModalCard');
+  const legalModal = $('#legalModal');
+  const legalModalCard = $('#legalModalCard');
+  const cookieBanner = $('#cookieBanner');
   const timerTray = $('#timerTray');
   const toastEl = $('#toast');
 
@@ -31,12 +36,17 @@
     $('#editionDate').textContent = `Édition du ${U.formatFrenchDate()}`;
     $('#editionTotalCount').textContent = S.getAllRecipes().length.toLocaleString('fr-FR');
     $('#refIconSlot').innerHTML = I.ui('thermometer');
+    $('#userIconSlot').innerHTML = I.ui('user');
     $('#basketIconSlot').innerHTML = I.ui('basket');
 
     categoryCountsCache = S.getCategoryCounts();
     updateBadges();
+    updateAuthButton();
     bindGlobalEvents();
     render();
+    if (!S.state.cookieConsent) {
+      showCookieBanner(false);
+    }
 
     // Ouvrir directement une fiche si l'URL contient #recette=...
     handleHashRoute();
@@ -71,6 +81,40 @@
     const shopEl = $('#shopCount');
     shopEl.textContent = shopPending > 0 ? String(shopPending) : '';
     shopEl.dataset.zero = shopPending === 0 ? 'true' : 'false';
+  }
+
+  function updateAuthButton() {
+    const lbl = $('#authBtnLabel');
+    if (lbl) {
+      lbl.textContent = S.state.currentUser ? S.state.currentUser.name : 'Compte';
+    }
+  }
+
+  function renderAdSlot() {
+    const consent = S.state.cookieConsent;
+    const adsAccepted = consent && consent.ads;
+    if (adsAccepted) {
+      return `
+        <aside class="ad-slot" aria-label="Espace publicitaire partenaire">
+          <div>
+            <span class="ad-slot-label">Publicité · Partenaire cuisine</span>
+            <p class="ad-slot-title">Emplacement publicitaire actif (cookies publicitaires acceptés)</p>
+            <p class="ad-slot-desc">Zone prête pour votre régie (Google AdSense / affiliation ustensiles &amp; épicerie fine).</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" id="adManageCookiesBtn">Préférences cookies</button>
+        </aside>
+      `;
+    }
+    return `
+      <aside class="ad-slot" aria-label="Soutien éditorial">
+        <div>
+          <span class="ad-slot-label">Annonce contextuelle · Sans traceur</span>
+          <p class="ad-slot-title">Les 20 000 fiches restent 100 % gratuites grâce aux partenaires</p>
+          <p class="ad-slot-desc">Publicités personnalisées désactivées. Vous pouvez ajuster vos choix à tout moment.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="adManageCookiesBtn">Gérer les cookies</button>
+      </aside>
+    `;
   }
 
   function budgetLabel(b) {
@@ -274,10 +318,13 @@
         </div>
 
         <section class="recipe-section" id="recipeResults"></section>
+        ${renderAdSlot()}
       </div>
     `;
 
     bindExplorerControls();
+    const adBtn = $('#adManageCookiesBtn');
+    if (adBtn) adBtn.addEventListener('click', () => showCookieBanner(true));
     renderResultsOnly();
   }
 
@@ -1593,6 +1640,274 @@
   }
 
   // =========================================================
+  // BANDEAU COOKIES RGPD, COMPTE MEMBRE & CGU
+  // =========================================================
+
+  function showCookieBanner(showCustomize = false) {
+    const cur = S.state.cookieConsent || { ads: false, analytics: false };
+    cookieBanner.innerHTML = `
+      <div class="cookie-head">
+        <h3>Gestion des cookies &amp; confidentialité</h3>
+        <button type="button" class="cookie-link-btn" id="cookieOpenLegalBtn">Lire les CGU &amp; Confidentialité</button>
+      </div>
+      <p class="cookie-text">
+        Carnet de Table utilise le stockage local pour vos favoris, votre liste de courses et votre compte. Avec votre accord, nous pouvons activer des cookies de mesure d’audience et des espaces publicitaires pour financer le site.
+      </p>
+      ${showCustomize ? `
+        <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13.5px;">
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" checked disabled> <strong>Cookies strictement nécessaires</strong> (favoris, courses, session — toujours actifs)</label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="ckAnalytics" ${cur.analytics ? 'checked' : ''}> <strong>Mesure d’audience</strong> (pages consultées, recherche)</label>
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="ckAds" ${cur.ads ? 'checked' : ''}> <strong>Publicités &amp; partenaires</strong> (affichage d’annonces)</label>
+        </div>
+      ` : ''}
+      <div class="cookie-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="ckAcceptAll">Tout accepter</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="ckRefuseAll">Tout refuser</button>
+        ${showCustomize
+          ? `<button type="button" class="btn btn-ink btn-sm" id="ckSaveCustom">Enregistrer mes choix</button>`
+          : `<button type="button" class="btn btn-ghost btn-sm" id="ckCustomize">Personnaliser</button>`
+        }
+      </div>
+    `;
+    cookieBanner.hidden = false;
+
+    $('#cookieOpenLegalBtn').addEventListener('click', openLegalModal);
+    $('#ckAcceptAll').addEventListener('click', () => {
+      S.setCookieConsent({ status: 'accepted', ads: true, analytics: true });
+      cookieBanner.hidden = true;
+      render();
+      showToast('Préférences enregistrées (cookies acceptés).');
+    });
+    $('#ckRefuseAll').addEventListener('click', () => {
+      S.setCookieConsent({ status: 'refused', ads: false, analytics: false });
+      cookieBanner.hidden = true;
+      render();
+      showToast('Préférences enregistrées (cookies non essentiels refusés).');
+    });
+    const cust = $('#ckCustomize');
+    if (cust) cust.addEventListener('click', () => showCookieBanner(true));
+    const save = $('#ckSaveCustom');
+    if (save) save.addEventListener('click', () => {
+      S.setCookieConsent({
+        status: 'custom',
+        ads: $('#ckAds').checked,
+        analytics: $('#ckAnalytics').checked
+      });
+      cookieBanner.hidden = true;
+      render();
+      showToast('Vos choix de cookies sont enregistrés.');
+    });
+  }
+
+  function openAuthModal(tab = 'register') {
+    const user = S.state.currentUser;
+    if (user) {
+      authModalCard.innerHTML = `
+        <div class="modal-card-head">
+          <h2>Mon compte membre</h2>
+          <button type="button" class="sheet-close" style="position:static;" id="closeAuthModal">${I.ui('close')}</button>
+        </div>
+        <div class="modal-card-body">
+          <p style="margin-top:0;">Connecté en tant que <strong>${U.escapeHtml(user.name)}</strong> (${U.escapeHtml(user.email)}).</p>
+          <p style="font-size:13.5px;color:var(--ink-soft);">
+            Préférence alimentaire : <strong>${user.dietPref === 'all' ? 'Aucune restriction' : dietLabel(user.dietPref)}</strong><br>
+            CGU acceptées le : ${new Date(user.acceptedCguAt).toLocaleDateString('fr-FR')}
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;">
+            <button type="button" class="btn btn-primary btn-sm" id="applyDietPrefBtn">Filtrer le site selon ma préférence</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Se déconnecter</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="deleteAccBtn" style="color:var(--wine);">Supprimer mon compte</button>
+          </div>
+        </div>
+      `;
+      authModal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      $('#closeAuthModal').addEventListener('click', closeAuthModal);
+      $('#applyDietPrefBtn').addEventListener('click', () => {
+        S.state.diet = user.dietPref || 'all';
+        S.state.activeSection = 'explorer';
+        S.state.page = 1;
+        closeAuthModal();
+        render();
+        showToast('Filtre appliqué depuis votre profil.');
+      });
+      $('#logoutBtn').addEventListener('click', () => {
+        S.logoutAccount();
+        updateAuthButton();
+        closeAuthModal();
+        showToast('Déconnecté.');
+      });
+      $('#deleteAccBtn').addEventListener('click', () => {
+        S.deleteCurrentAccount();
+        updateAuthButton();
+        closeAuthModal();
+        showToast('Compte supprimé.');
+      });
+      return;
+    }
+
+    authModalCard.innerHTML = `
+      <div class="modal-card-head">
+        <h2>Espace membre</h2>
+        <button type="button" class="sheet-close" style="position:static;" id="closeAuthModal">${I.ui('close')}</button>
+      </div>
+      <div class="modal-card-body">
+        <div class="auth-tabs">
+          <button type="button" class="cat-chip ${tab === 'register' ? 'is-active' : ''}" id="tabRegBtn" style="--chip-accent:var(--ink);">Créer un compte</button>
+          <button type="button" class="cat-chip ${tab === 'login' ? 'is-active' : ''}" id="tabLoginBtn" style="--chip-accent:var(--ink);">Se connecter</button>
+        </div>
+        ${tab === 'register' ? `
+          <form id="authRegForm">
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="regName">Prénom ou pseudo *</label>
+                <input type="text" id="regName" required placeholder="Ex : Camille">
+              </div>
+              <div class="form-field">
+                <label for="regEmail">Adresse e-mail *</label>
+                <input type="email" id="regEmail" required placeholder="camille@exemple.fr">
+              </div>
+              <div class="form-field">
+                <label for="regPass">Mot de passe *</label>
+                <input type="password" id="regPass" required minlength="4" placeholder="4 caractères min.">
+              </div>
+              <div class="form-field">
+                <label for="regDiet">Préférence alimentaire</label>
+                <select id="regDiet">
+                  <option value="all">Tout manger</option>
+                  <option value="vegetarien">Végétarien</option>
+                  <option value="vegan">Vegan</option>
+                  <option value="sans-gluten">Sans gluten</option>
+                </select>
+              </div>
+              <div class="form-field full">
+                <label style="display:flex;align-items:flex-start;gap:8px;font-weight:400;cursor:pointer;">
+                  <input type="checkbox" id="regCgu" required style="margin-top:3px;">
+                  <span>J’accepte les <button type="button" class="cookie-link-btn" id="regOpenCguBtn">Conditions Générales d’Utilisation (CGU)</button> et la collecte volontaire des informations de profil ci-dessus.</span>
+                </label>
+              </div>
+            </div>
+            <p id="authErr" style="color:var(--wine);font-size:13px;margin:10px 0 0;"></p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+              <button type="submit" class="btn btn-primary">Créer mon compte</button>
+            </div>
+          </form>
+        ` : `
+          <form id="authLoginForm">
+            <div class="form-grid">
+              <div class="form-field full">
+                <label for="logEmail">Adresse e-mail *</label>
+                <input type="email" id="logEmail" required placeholder="camille@exemple.fr">
+              </div>
+              <div class="form-field full">
+                <label for="logPass">Mot de passe *</label>
+                <input type="password" id="logPass" required>
+              </div>
+            </div>
+            <p id="authErr" style="color:var(--wine);font-size:13px;margin:10px 0 0;"></p>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+              <button type="submit" class="btn btn-primary">Connexion</button>
+            </div>
+          </form>
+        `}
+      </div>
+    `;
+    authModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    $('#closeAuthModal').addEventListener('click', closeAuthModal);
+    $('#tabRegBtn').addEventListener('click', () => openAuthModal('register'));
+    $('#tabLoginBtn').addEventListener('click', () => openAuthModal('login'));
+
+    const cguLink = $('#regOpenCguBtn');
+    if (cguLink) cguLink.addEventListener('click', () => { closeAuthModal(); openLegalModal(); });
+
+    const regForm = $('#authRegForm');
+    if (regForm) {
+      regForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const res = S.registerAccount({
+          name: $('#regName').value,
+          email: $('#regEmail').value,
+          password: $('#regPass').value,
+          dietPref: $('#regDiet').value
+        });
+        if (!res.ok) {
+          $('#authErr').textContent = res.error;
+          return;
+        }
+        updateAuthButton();
+        closeAuthModal();
+        showToast(`Bienvenue ${res.user.name} !`);
+      });
+    }
+
+    const logForm = $('#authLoginForm');
+    if (logForm) {
+      logForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const res = S.loginAccount($('#logEmail').value, $('#logPass').value);
+        if (!res.ok) {
+          $('#authErr').textContent = res.error;
+          return;
+        }
+        updateAuthButton();
+        closeAuthModal();
+        showToast(`Ravi de vous revoir, ${res.user.name} !`);
+      });
+    }
+  }
+
+  function closeAuthModal() {
+    authModal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  function openLegalModal() {
+    legalModalCard.innerHTML = `
+      <div class="modal-card-head">
+        <h2>CGU, Mentions légales &amp; Confidentialité</h2>
+        <button type="button" class="sheet-close" style="position:static;" id="closeLegalModal">${I.ui('close')}</button>
+      </div>
+      <div class="modal-card-body legal-prose">
+        <h3>1. Éditeur &amp; Hébergement</h3>
+        <p><strong>Carnet de Table</strong> est un répertoire culinaire indépendant de 20 000 fiches, hébergé sur <strong>GitHub Pages</strong> (GitHub, Inc.).</p>
+
+        <h3>2. Conditions Générales d’Utilisation (CGU)</h3>
+        <p>L’accès aux recettes est gratuit. En créant un compte membre, l’utilisateur accepte de fournir volontairement un prénom/pseudo, une adresse e-mail et ses préférences alimentaires pour personnaliser son expérience.</p>
+
+        <h3>3. Données collectées &amp; Finalités</h3>
+        <ul>
+          <li><strong>Données fournies par l’utilisateur :</strong> prénom/pseudo, e-mail, préférence alimentaire, recettes personnelles, notes et favoris.</li>
+          <li><strong>Cookies techniques (sans consentement) :</strong> mémorisation de la session, des favoris et de la liste de courses.</li>
+          <li><strong>Cookies optionnels (avec consentement) :</strong> mesure d’audience et affichage d’espaces publicitaires partenaires pour financer le site.</li>
+        </ul>
+
+        <h3>4. Vos droits (RGPD)</h3>
+        <p>Conformément au RGPD, vous pouvez modifier vos préférences de cookies à tout moment ou supprimer intégralement votre compte et vos données depuis l’espace <em>Compte</em>.</p>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;">
+          <button type="button" class="btn btn-primary btn-sm" id="legalCookiesBtn">Gérer mes cookies</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="legalCloseBtn">Fermer</button>
+        </div>
+      </div>
+    `;
+    legalModal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    $('#closeLegalModal').addEventListener('click', closeLegalModal);
+    $('#legalCloseBtn').addEventListener('click', closeLegalModal);
+    $('#legalCookiesBtn').addEventListener('click', () => {
+      closeLegalModal();
+      showCookieBanner(true);
+    });
+  }
+
+  function closeLegalModal() {
+    legalModal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  // =========================================================
   // SURPRISE & ÉVÉNEMENTS DÉLÉGUÉS
   // =========================================================
 
@@ -1669,16 +1984,22 @@
     // Boutons header & footer
     $('#openShoppingBtn').addEventListener('click', openShoppingDrawer);
     $('#openRefBtn').addEventListener('click', openRefModal);
+    $('#openAuthBtn').addEventListener('click', () => openAuthModal('register'));
     $('#footerOpenRef').addEventListener('click', openRefModal);
     $('#footerOpenAdd').addEventListener('click', openAddRecipeModal);
     $('#footerSurprise').addEventListener('click', pickSurprise);
     $('#footerOpenShop').addEventListener('click', openShoppingDrawer);
+    $('#footerOpenAuth').addEventListener('click', () => openAuthModal('register'));
+    $('#footerOpenLegal').addEventListener('click', openLegalModal);
+    $('#footerOpenCookies').addEventListener('click', () => showCookieBanner(true));
 
     // Fermer modales au clic fond
     recipeModal.addEventListener('click', e => { if (e.target === recipeModal) closeRecipeModal(); });
     shoppingDrawer.addEventListener('click', e => { if (e.target === shoppingDrawer) closeShoppingDrawer(); });
     refModal.addEventListener('click', e => { if (e.target === refModal) closeRefModal(); });
     addRecipeModal.addEventListener('click', e => { if (e.target === addRecipeModal) { addRecipeModal.hidden = true; document.body.style.overflow = ''; } });
+    authModal.addEventListener('click', e => { if (e.target === authModal) closeAuthModal(); });
+    legalModal.addEventListener('click', e => { if (e.target === legalModal) closeLegalModal(); });
 
     // Raccourcis clavier utiles (/, Ctrl+K, Échap)
     document.addEventListener('keydown', e => {
@@ -1687,6 +2008,8 @@
         else if (!shoppingDrawer.hidden) closeShoppingDrawer();
         else if (!refModal.hidden) closeRefModal();
         else if (!addRecipeModal.hidden) { addRecipeModal.hidden = true; document.body.style.overflow = ''; }
+        else if (!authModal.hidden) closeAuthModal();
+        else if (!legalModal.hidden) closeLegalModal();
       }
       if ((e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
         const inp = $('#heroSearchInput');

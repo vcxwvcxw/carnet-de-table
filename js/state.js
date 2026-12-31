@@ -6,7 +6,10 @@ window.CarnetState = (function () {
     mealPlan: 'carnet_mealplan_v2',
     notes: 'carnet_notes_v2',
     customRecipes: 'carnet_custom_recipes_v2',
-    viewMode: 'carnet_viewmode_v2'
+    viewMode: 'carnet_viewmode_v2',
+    cookieConsent: 'carnet_cookies_v2',
+    currentUser: 'carnet_user_v2',
+    accounts: 'carnet_accounts_v2'
   };
 
   const state = {
@@ -30,6 +33,9 @@ window.CarnetState = (function () {
     mealPlan: U.safeGet(KEYS.mealPlan, {}),
     notes: U.safeGet(KEYS.notes, {}),
     customRecipes: U.safeGet(KEYS.customRecipes, []),
+    cookieConsent: U.safeGet(KEYS.cookieConsent, null), // { status, ads, analytics, updatedAt }
+    currentUser: U.safeGet(KEYS.currentUser, null),     // { name, email, dietPref, acceptedCguAt }
+    accounts: U.safeGet(KEYS.accounts, {}),
 
     pantrySelected: ['œufs', 'tomates', 'ail'],
     pantryLimit: 24,
@@ -332,6 +338,64 @@ window.CarnetState = (function () {
     return counts;
   }
 
+  function setCookieConsent(consent) {
+    state.cookieConsent = {
+      status: consent.status,
+      ads: Boolean(consent.ads),
+      analytics: Boolean(consent.analytics),
+      updatedAt: new Date().toISOString()
+    };
+    U.safeSet(KEYS.cookieConsent, state.cookieConsent);
+  }
+
+  function registerAccount({ name, email, password, dietPref }) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanName = (name || '').trim();
+    if (!cleanEmail || !cleanName || !password) return { ok: false, error: 'Tous les champs obligatoires doivent être remplis.' };
+    if (state.accounts[cleanEmail]) return { ok: false, error: 'Un compte existe déjà avec cette adresse e-mail.' };
+    const profile = {
+      name: cleanName,
+      email: cleanEmail,
+      dietPref: dietPref || 'all',
+      acceptedCguAt: new Date().toISOString()
+    };
+    state.accounts[cleanEmail] = { ...profile, password };
+    state.currentUser = profile;
+    U.safeSet(KEYS.accounts, state.accounts);
+    U.safeSet(KEYS.currentUser, state.currentUser);
+    return { ok: true, user: profile };
+  }
+
+  function loginAccount(email, password) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const acc = state.accounts[cleanEmail];
+    if (!acc || acc.password !== password) {
+      return { ok: false, error: 'E-mail ou mot de passe incorrect.' };
+    }
+    const profile = {
+      name: acc.name,
+      email: acc.email,
+      dietPref: acc.dietPref || 'all',
+      acceptedCguAt: acc.acceptedCguAt
+    };
+    state.currentUser = profile;
+    U.safeSet(KEYS.currentUser, state.currentUser);
+    return { ok: true, user: profile };
+  }
+
+  function logoutAccount() {
+    state.currentUser = null;
+    U.safeSet(KEYS.currentUser, null);
+  }
+
+  function deleteCurrentAccount() {
+    if (!state.currentUser) return;
+    delete state.accounts[state.currentUser.email];
+    state.currentUser = null;
+    U.safeSet(KEYS.accounts, state.accounts);
+    U.safeSet(KEYS.currentUser, null);
+  }
+
   return {
     state,
     getAllRecipes,
@@ -354,6 +418,11 @@ window.CarnetState = (function () {
     getFilteredRecipes,
     matchPantry,
     getCategoryCounts,
-    invalidateCache
+    invalidateCache,
+    setCookieConsent,
+    registerAccount,
+    loginAccount,
+    logoutAccount,
+    deleteCurrentAccount
   };
 })();
