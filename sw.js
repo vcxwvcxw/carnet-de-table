@@ -1,16 +1,15 @@
-const CACHE_NAME = 'carnet-de-table-v20004';
+const CACHE_NAME = 'carnet-de-table-v20005';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './css/style.css?v=20004',
-  './data/meta.js?v=20004',
-  './data/recipes-classics.js?v=20004',
-  './js/utils.js?v=20004',
-  './js/hydrate.js?v=20004',
-  './js/icons.js?v=20004',
-  './js/state.js?v=20004',
-  './js/atelier.js?v=20004',
-  './js/app.js?v=20004',
+  './css/style.css?v=20005',
+  './data/meta.js?v=20005',
+  './data/recipes-classics.js?v=20005',
+  './js/utils.js?v=20005',
+  './js/hydrate.js?v=20005',
+  './js/icons.js?v=20005',
+  './js/state.js?v=20005',
+  './js/app.js?v=20005',
   './images/app-icon.png'
 ];
 
