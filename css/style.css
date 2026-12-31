@@ -757,6 +757,8 @@ svg {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: 260px;
   transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
@@ -2123,6 +2125,29 @@ svg {
 }
 
 @media (max-width: 820px) {
+  /* Suppression du flou GPU coûteux sur iPhone/Android pour un défilement 60fps sans lag */
+  .site-header {
+    backdrop-filter: none;
+    background: var(--paper);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .modal-backdrop {
+    backdrop-filter: none;
+    background: rgba(24, 18, 12, 0.72);
+    padding: 12px 10px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .cookie-banner {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    right: 12px;
+    padding: 14px 16px;
+  }
+  .site-footer {
+    padding-bottom: calc(42px + env(safe-area-inset-bottom, 0px));
+  }
+  button, a, select, input {
+    touch-action: manipulation;
+  }
   .hero-grid {
     grid-template-columns: 1fr;
     gap: 24px;

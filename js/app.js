@@ -32,6 +32,19 @@
   // INITIALISATION GLOBALE
   // =========================================================
 
+  function detectPlatform() {
+    const ua = navigator.userAgent || '';
+    const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(ua);
+    const isMobile = isIOS || isAndroid || window.innerWidth <= 768;
+    document.documentElement.classList.toggle('is-ios', isIOS);
+    document.documentElement.classList.toggle('is-android', isAndroid);
+    document.documentElement.classList.toggle('is-mobile', isMobile);
+    return { isIOS, isAndroid, isMobile };
+  }
+
+  const platform = detectPlatform();
+
   function init() {
     $('#editionDate').textContent = `Édition du ${U.formatFrenchDate()}`;
     $('#editionTotalCount').textContent = S.getAllRecipes().length.toLocaleString('fr-FR');
@@ -334,7 +347,8 @@
 
     const filtered = S.getFilteredRecipes();
     const total = filtered.length;
-    const perPage = S.state.viewMode === 'index' ? 60 : 36;
+    const isNarrow = platform.isMobile || window.innerWidth <= 768;
+    const perPage = S.state.viewMode === 'index' ? (isNarrow ? 30 : 60) : (isNarrow ? 18 : 36);
     const totalPages = Math.max(1, Math.ceil(total / perPage));
     if (S.state.page > totalPages) S.state.page = totalPages;
     if (S.state.page < 1) S.state.page = 1;

@@ -80,7 +80,9 @@ window.CarnetState = (function () {
 
   function findRecipe(id) {
     if (!recipeByIdCache) getAllRecipes();
-    return recipeByIdCache.get(id) || null;
+    const rec = recipeByIdCache.get(id) || null;
+    if (rec && window.CarnetHydrate) window.CarnetHydrate.hydrateRecipe(rec);
+    return rec;
   }
 
   function isFavorite(id) {
@@ -107,6 +109,7 @@ window.CarnetState = (function () {
   }
 
   function addRecipeToShoppingList(recipe, servings) {
+    if (window.CarnetHydrate) window.CarnetHydrate.hydrateRecipe(recipe);
     const scale = servings / (recipe.servings || 4);
     let added = 0;
     const ignored = new Set(['sel', 'poivre', 'eau', 'sel fin', 'poivre noir', 'eau froide', 'eau chaude', 'eau tiede', 'eau filtree']);
@@ -289,39 +292,72 @@ window.CarnetState = (function () {
     if (!selected.length) return [];
     const normSel = selected.map(U.normalize).filter(Boolean);
     if (!normSel.length) return [];
-    const all = getAllRecipes();
-    const hits = [];
-    for (let i = 0; i < all.length; i++) {
-      const r = all[i];
-      const tokens = r.pantryTokens || [];
-      if (!tokens.length) continue;
-      let matchedCount = 0;
-      const matched = [];
-      const missing = [];
-      for (let j = 0; j < tokens.length; j++) {
-        const tk = tokens[j];
-        let isHit = false;
-        for (let k = 0; k < normSel.length; k++) {
-          const p = normSel[k];
-          if (tk.norm.indexOf(p) !== -1 || p.indexOf(tk.norm) !== -1) {
-            isHit = true;
-            break;
-          }
-        }
-        if (isHit) {
-          matchedCount++;
-          matched.push(tk.raw);
-        } else {
-          missing.push(tk.raw);
+
+    const dictInfo = window.CarnetHydrate ? window.CarnetHydrate.getDictionaryInfo() : null;
+    const ingDict = dictInfo ? dictInfo.ingDict : [];
+    const ingNorms = dictInfo ? dictInfo.ingNorms : [];
+    const ingIgnored = dictInfo ? dictInfo.ingIgnored : [];
+    const packRecipes = dictInfo ? dictInfo.packRecipes : [];
+
+    // Pre-compute boolean match table on the 452-item dictionary once
+    const dictHit = new Uint8Array(ingNorms.length);
+    for (let d = 0; d < ingNorms.length; d++) {
+      if (ingIgnored[d]) continue;
+      const nm = ingNorms[d];
+      for (let k = 0; k < normSel.length; k++) {
+        const p = normSel[k];
+        if (nm.indexOf(p) !== -1 || p.indexOf(nm) !== -1) {
+          dictHit[d] = 1;
+          break;
         }
       }
-      if (matchedCount > 0) {
-        hits.push({
-          recipe: r,
-          matched,
-          missing,
-          ratio: matchedCount / tokens.length
-        });
+    }
+
+    const ignored = new Set(['sel', 'poivre', 'sel fin', 'poivre noir', 'eau', 'huile d olive', 'fleur de sel']);
+    const all = getAllRecipes();
+    const hits = [];
+
+    for (let i = 0; i < all.length; i++) {
+      const r = all[i];
+      if (r._packIdx !== undefined && packRecipes[r._packIdx]) {
+        const rawIngs = packRecipes[r._packIdx][20];
+        let matchedCount = 0;
+        let totalCount = 0;
+        const matched = [];
+        const missing = [];
+        for (let j = 0; j < rawIngs.length; j++) {
+          const idx = rawIngs[j][0];
+          if (ingIgnored[idx]) continue;
+          totalCount++;
+          if (dictHit[idx]) {
+            matchedCount++;
+            matched.push(ingDict[idx][0]);
+          } else if (missing.length < 5) {
+            missing.push(ingDict[idx][0]);
+          }
+        }
+        if (matchedCount > 0 && totalCount > 0) {
+          hits.push({ recipe: r, matched, missing, ratio: matchedCount / totalCount });
+        }
+      } else if (r.ingredients) {
+        let matchedCount = 0;
+        let totalCount = 0;
+        const matched = [];
+        const missing = [];
+        for (let j = 0; j < r.ingredients.length; j++) {
+          const nm = U.normalize(r.ingredients[j].name);
+          if (!nm || ignored.has(nm)) continue;
+          totalCount++;
+          if (normSel.some(p => nm.indexOf(p) !== -1 || p.indexOf(nm) !== -1)) {
+            matchedCount++;
+            matched.push(r.ingredients[j].name);
+          } else if (missing.length < 5) {
+            missing.push(r.ingredients[j].name);
+          }
+        }
+        if (matchedCount > 0 && totalCount > 0) {
+          hits.push({ recipe: r, matched, missing, ratio: matchedCount / totalCount });
+        }
       }
     }
     hits.sort((a, b) => b.ratio - a.ratio || b.matched.length - a.matched.length || a.missing.length - b.missing.length);
